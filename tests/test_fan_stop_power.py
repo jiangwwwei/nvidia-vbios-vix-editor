@@ -1,4 +1,5 @@
 """Experimental GB20x fan-stop power fields on generated ROMs only."""
+import os
 from pathlib import Path
 import struct
 import tempfile
@@ -72,7 +73,7 @@ class FanStopPowerTests(CliCallMixin, unittest.TestCase):
             code, report = self.call(['edit', str(path), '--set', LOW + '=60', '--dry-run'])
             self.assertEqual(code, 0)
             self.assertEqual([f['field'] for f in report['result']['affected_fields']], [LOW])
-            self.assertEqual(list(path.parent.iterdir()), [path])
+            self.assertEqual(os.listdir(folder), ['source.rom'])
             self.assertEqual(path.read_bytes(), self.image.blob)
 
     def test_bounds_and_exact_encoding(self):
