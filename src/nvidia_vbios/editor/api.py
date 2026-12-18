@@ -16,7 +16,7 @@ from ..rom.blackwell import (BlackwellRom, FAN_POLICY_FLAG_OFFSET, LPWR_TABLES,
 from ..rom.image import backend, inspect_image
 from ..rom.tables import ADVANCED_TABLES, PROFILE_BYTES, TableRom, checksum_tail
 from .registry import (registry, power, input_current, output_ocp, slot_power, power_thresholds, fans, fan_zero_rpm,
-                       fan_closed_loop, fan_zero_rpm_temperatures, connector_power, connector_sum_power,
+                       fan_closed_loop, fan_zero_rpm_temperatures, fan_zero_rpm_power, connector_power, connector_sum_power,
                        evaluated_vmin, rail_follow_ov, fixed_voltage, dram_offset_points, gpc_curve_offset,
                        max_operating_temperature, factory_clocks, perf_cf_controllers, lpwr_features, rel_clamps,
                        runtime_voltage_offsets, rel_above_alt, LPWR_ENABLED_ENTRIES, RUNTIME_OFFSETS_SEMANTICS,
@@ -30,7 +30,7 @@ from .registry import (registry, power, input_current, output_ocp, slot_power, p
 ZERO_RPM_PAIR_SEMANTICS = ('stored-fan-zero-rpm-lower-temperature', 'stored-fan-zero-rpm-upper-temperature')
 # Reviewed resolvers whose bindings are canonical for range and joint checks.
 REVIEWED_RESOLVERS = (power, input_current, output_ocp, slot_power, power_thresholds, fans, fan_zero_rpm,
-                      fan_closed_loop, fan_zero_rpm_temperatures, connector_power, connector_sum_power,
+                      fan_closed_loop, fan_zero_rpm_temperatures, fan_zero_rpm_power, connector_power, connector_sum_power,
                       evaluated_vmin, rail_follow_ov, fixed_voltage, dram_offset_points, gpc_curve_offset,
                       max_operating_temperature, factory_clocks, perf_cf_controllers, lpwr_features, rel_clamps,
                       runtime_voltage_offsets)
@@ -442,6 +442,11 @@ def edit(image, changes, *, dry_run=False, field_registry=None):
     if 'fan_channels' in changes and per_channel:
         raise VbiosError('SEPARATE_EDIT_REQUIRED', 'change fan_channels and the fan limits, curves, zero-RPM flag or '
                          'control unit in separate edits', details={'fields': ['fan_channels'] + per_channel})
+    power_pairs = sorted(k for k in per_channel if k.endswith('_power_w'))
+    switches = sorted({'fan_zero_rpm', 'fan_closed_loop'} & changes.keys())
+    if power_pairs and switches:
+        raise VbiosError('SEPARATE_EDIT_REQUIRED', 'change zero RPM power and fan flags in separate edits',
+                         details={'fields': switches + power_pairs})
     # The zero RPM switch and the control unit switch each write the whole flag byte (0x32) of the same
     # policy entries, computed from the source: one per edit.
     if 'fan_zero_rpm' in changes and 'fan_closed_loop' in changes and 'fan_closed_loop' in reviewed:
@@ -698,6 +703,16 @@ def edit(image, changes, *, dry_run=False, field_registry=None):
                              'top level: %s' % (source_top['index'], reason), details=details) from None
         if target_top['index'] != source_top['index']:
             raise VbiosError('PRESERVED_FIELD_CHANGED', 'the top-level override profile must stay the same')
+    # Joint requests can cross the source bounds. Check the actual written dwords before
+    # the resolver treats an inverted pair as read-only with no useful display bounds.
+    for key in sorted(joint):
+        binding = canonical[key]
+        if binding.descriptor['value_semantics'] == 'stored-fan-zero-rpm-lower-power':
+            low, high = struct.unpack_from('<II', output.blob, binding.offsets[0])
+            if low >= high:
+                partner = key.replace('_low_', '_high_')
+                raise VbiosError('OUT_OF_BOUNDS', f'{key} must stay below {partner}',
+                                 details={'field': key, 'joint_fields': sorted((key, partner))})
     # A zero RPM pair stays rising. Its lower is bounded by the stored upper, but an upper whose stored lower is at
     # or above point 1 takes the minimum an edit that also lowers the lower allows, and a pair requested together
     # is bounded by its encoding alone: a result whose lower is not below its upper names the lower and its range.
@@ -1078,7 +1093,7 @@ def edit(image, changes, *, dry_run=False, field_registry=None):
     # the points of the enabled curves, the policy entry flag bytes (0x32)
     # fan_zero_rpm and fan_closed_loop cover, the fan-stop blocks the zero RPM
     # template writes and
-    # the zero RPM temperature pairs (bytes 30..33) of the enabled entries, and
+    # the zero RPM temperatures and GB20x power candidates (bytes 30..41) of enabled entries, and
     # the same bytes of an unused copy of a channel's policy entry, which those
     # bindings declare with their source (policy_mirrors). They must still
     # decode and agree afterwards (a copy stays equal to its source). Tables

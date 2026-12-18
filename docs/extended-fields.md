@@ -2078,8 +2078,8 @@ Byte `0x32`, the last byte of each 51-byte policy entry, is a flag byte.
   supporting fan stop and bit 2 sets whether it is on by default (inferred). Bytes
   34..46 most likely gate fan stop on a power reading (byte 46 an object index with
   0xff for none, the dwords in mW, word 44 a hold time in ms), but the comparison runs
-  in the fan controller, outside GSP-RM, so the editor never exposes them: it keeps
-  them, or copies a reviewed block whole (templates, below).
+  in the fan controller, outside GSP-RM. This branch exposes only the two dwords on
+  selected GB20x layouts (Experimental Zero RPM power below). Templates still copy whole blocks.
 - **Ada and Ampere.** Their policy tables have the same version (0x20) and 51-byte
   entries. The version byte selects the parser with no chip check above it, so Ada and
   Ampere tables take the same parser and validator, and the GA102-GA107 and AD102-AD107
@@ -2228,6 +2228,34 @@ HP Omen RTX 5090; other boards and setting 0 are not. So the GB20x field is not
 experimental, except where it writes a template or leaves bit 4 clear (the RTX PRO 6000
 Max-Q and Workstation ROMs), which no tested board ran; on Ada and Ampere it is
 experimental.
+
+### Experimental Zero RPM power
+
+The RTX 5090 D V2 sample has policy header `20 04 33 0b`. Its three active channels
+(entries 0, 1, 2) and extra curves (4, 5) all store **50000 and 100000** at
+entry offsets +34 and +38 as little-endian unsigned 32-bit integers. The validator
+above checks their order. Their magnitude and position suggest mW, possibly a lower
+limit for stopping and an upper limit for restarting. Neither that interpretation
+nor the measured rail, averaging interval or combination of policies is confirmed.
+The words at +42 and +44 and byte +46 remain untouched.
+
+Only the recognized GB20x fan tables with active channel roles 1 and extra roles
+0 and 2 at entries 4 and 5 qualify. Require flags 0x17 and 0x07 respectively,
+valid stop blocks, words 61 and 5000, index 0 and zero padding at +47..49.
+Unsupported layouts are read-only or absent. No fields on template devices or
+with both stop bits clear everywhere. Each editable pair must satisfy
+`0 < low < high <= 100 W` in exact 0.001 W steps. The ceiling is the largest
+reviewed upper value here. It provides no hardware safety guarantee.
+
+Use Fans with **Show advanced XOC-style fields** or the [CLI](editor-api.md#experimental-zero-rpm-power).
+Compare each copy with the original using the manifest, verify and fields commands.
+For a hardware experiment, record idle power, GPU and memory temperatures, fan RPM
+and time to stop and restart at fixed display modes and ambient conditions. Compare
+Instant Replay off and on before changing a threshold. Start each trial from the
+original and change only the selected lower values. Monitor cooling throughout.
+Delayed restart, overheating and repeated cycling are possible. A successful
+structural check establishes neither a valid NVIDIA digital signature nor that
+the driver or hardware accepts or applies the change.
 
 ### Zero RPM temperatures (`fan_N_zero_rpm_low_temp_c`, `fan_N_zero_rpm_high_temp_c`, opt-in)
 

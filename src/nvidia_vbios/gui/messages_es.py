@@ -29,6 +29,10 @@ MESSAGES_ES = MappingProxyType({'window_title': 'NVIDIA VBIOS — Editor de arch
  'field.fan_extra_curve_temp_c': 'Curva adicional {curve}, punto {point}: temperatura (experimental)',
  'field.fan_extra_curve_rpm': 'Curva adicional {curve}, punto {point}: velocidad (experimental)',
  'field.fan_extra_curve_pct': 'Curva adicional {curve}, punto {point}: nivel (avanzado, experimental)',
+ 'field.fan_zero_rpm_low_power_w': 'Ventilador {fan} potencia inferior estimada de parada (experimental)',
+ 'field.fan_zero_rpm_high_power_w': 'Ventilador {fan} potencia superior estimada de parada (experimental)',
+ 'field.fan_extra_zero_rpm_low_power_w': 'Curva adicional {curve} potencia inferior estimada de parada (experimental)',
+ 'field.fan_extra_zero_rpm_high_power_w': 'Curva adicional {curve} potencia superior estimada de parada (experimental)',
  'field.fan_zero_rpm_low_temp_c': 'Ventilador {fan}, parada en reposo: umbral inferior (avanzado, experimental)',
  'field.fan_zero_rpm_high_temp_c': 'Ventilador {fan}, parada en reposo: umbral superior (avanzado)',
  'field.fan_extra_zero_rpm_low_temp_c': ('Curva adicional {curve}, parada en reposo: umbral inferior '

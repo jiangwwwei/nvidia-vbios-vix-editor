@@ -155,6 +155,9 @@ def import_fields(target, donor, sections, *, include_opt_in=False, dry_run=Fals
         mine, other = our_fields.get(key), their_fields.get(key)
         field = mine or other
         section = field_section(field)
+        # A matching curve number does not establish the same power sensor across boards.
+        if key.endswith(('_zero_rpm_low_power_w', '_zero_rpm_high_power_w')):
+            continue
         if key in hidden or section not in sections:
             continue
         opted_out = (not include_opt_in and not FAN_CURVE.fullmatch(key) and

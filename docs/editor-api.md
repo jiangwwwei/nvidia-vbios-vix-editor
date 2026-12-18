@@ -208,6 +208,32 @@ one without a complete set of hooks (`NO_RUNTIME_HOOKS`), and one that breaks a 
 table, no untouched template variable left, other than the exact hook bytes, two slots sharing a
 hook or a variable, a hook that is another slot's linked equation, or an index past 0x1FFF.
 
+### Experimental Zero RPM power
+
+For [supported GB20x policies](extended-fields.md#experimental-zero-rpm-power),
+`fan_N_zero_rpm_{low,high}_power_w` and `fan_extra_M_zero_rpm_{low,high}_power_w`
+are experimental opt-in fields in W (inferred mW storage). Inspect `fan_policy`
+for the zero-based entry. Equal values do not link entries. Specify each change
+explicitly. Donor import skips these fields even with advanced fields included.
+Change fan count, Zero RPM or closed-loop flags separately.
+
+Example for a sample with three channels and two extra curves, in PowerShell.
+The values are trial inputs. Omit the extra keys to test channels alone.
+
+```powershell
+python nvbios fields ..\2B8C.rom --json
+$owners = 'fan_1','fan_2','fan_3','fan_extra_1','fan_extra_2'
+foreach ($w in 60,70) {
+    $sets = foreach ($owner in $owners) { '--set'; "${owner}_zero_rpm_low_power_w=$w" }
+    python nvbios edit ..\2B8C.rom @sets --dry-run
+}
+```
+
+After reviewing a dry run, give the same edit a new output path after the input
+and omit `--dry-run`. Run `python nvbios verify OUTPUT.rom` and
+`python nvbios fields OUTPUT.rom` on that file. See the limitations above before
+interpreting any result.
+
 ### Fan zero RPM and the start temperature rule
 
 `fan_zero_rpm` (GB20x, Ada and Ampere; units `flag`, opt-in) is 1 when every enabled fan policy

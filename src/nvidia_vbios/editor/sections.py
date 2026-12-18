@@ -35,7 +35,10 @@ SECTIONS = (
              tuple(f'fan_extra_{m}_curve_{k}_{unit}' for m in range(1, 8) for k in (1, 2, 3)
                    for unit in FAN_CURVE_UNITS) + ('fan_zero_rpm', 'fan_closed_loop') +
              tuple(f'fan_{n}_zero_rpm_{side}_temp_c' for n in range(1, 5) for side in ('low', 'high')) +
-             tuple(f'fan_extra_{m}_zero_rpm_{side}_temp_c' for m in range(1, 8) for side in ('low', 'high'))),
+             tuple(f'fan_extra_{m}_zero_rpm_{side}_temp_c' for m in range(1, 8) for side in ('low', 'high')) +
+             tuple(f'{prefix}_zero_rpm_{side}_power_w'
+                   for prefix in [f'fan_{n}' for n in range(1, 5)] + [f'fan_extra_{m}' for m in range(1, 8)]
+                   for side in ('low', 'high'))),
     # PERF_CF controllers (the utilization policy switch, then per clock domain its target,
     # jump threshold and hysteresis counts) and LPWR idle power features (each switch, then its idle
     # times). Shown last, collapsed; never imported from another ROM.

@@ -2,6 +2,10 @@
 
 Offline VBIOS Editor for Blackwell 2.0 (GB2XX) cards, Ada (AD1XX), Ampere (GA1XX) and Turing (TU1XX) GPUs.
 
+**Experimental branch.** In Fans, enable **Show advanced XOC-style fields** to inspect
+[inferred Zero RPM power thresholds](docs/extended-fields.md#experimental-zero-rpm-power)
+on selected GB20x layouts. Raising them may delay cooling. The units and hardware effect are unverified.
+
 Use them via a loader, [NVIDIA Linux VBIOS Vix Loader](https://github.com/Panchovix/nvidia-linux-vbios-vix-loader) for Linux.
 
 On Windows, [NVIDIA Windows VBIOS Vix Loader](https://github.com/Panchovix/nvidia-windows-vbios-vix-loader) or mVolt+ (Blackwell only) with BIOS override.

@@ -4931,6 +4931,60 @@ FAN_ZERO_RPM_TEMPS_OFF_REASON = ('read-only: fan_zero_rpm is read-only on this i
                                  'leaves the zero RPM temperatures as stored')
 
 
+# Upper end of the reviewed sample range, not a hardware safety rating.
+FAN_STOP_POWER_MAX_MW = 100_000
+
+
+@registry.register
+def fan_zero_rpm_power(image, parser):
+    """Candidate mW pairs of enabled GB20x policies. Equal data does not establish a mirror."""
+    if not isinstance(parser, BlackwellRom) or parser.legacy['device'] in FAN_STOP_TEMPLATES:
+        return []
+    table = parser.fan_coolers()
+    if table is None:
+        return []
+    owners = fan_stop_owners(table)
+    if not any(e['flag_byte'] & FAN_ZERO_RPM_BITS for _, _, _, e, _ in owners):
+        return []
+    b = parser.blob
+    roles = {4: 0, 5: 2}
+    known = {e['index'] for _, _, _, e, _ in owners if e['index'] >= 4} == set(roles)
+    for _, _, _, entry, _ in owners:
+        at = entry['policy_offset']
+        role = roles.get(entry['index'], 1)
+        flag = 0x17 if entry['index'] < 4 else 0x07
+        known = (known and b[at:at + 2] == bytes((1, role)) and b[at + 47:at + 50] == bytes(3)
+                 and entry['flag_byte'] == flag and fan_stop_parameters(b, at)
+                 and fan_stop_accepted(b, at) and struct.unpack_from('<HHB', b, at + 42) == (61, 5000, 0))
+    writable = known and can_edit(image, parser)
+    result = []
+    for prefix, name, owner, entry, extra in owners:
+        at = entry['policy_offset'] + 34
+        low, high = struct.unpack_from('<II', b, at)
+        editable = writable and 0 < low < high <= FAN_STOP_POWER_MAX_MW
+        reason = ('experimental, opt-in: inferred mW thresholds for ' + owner +
+                  ' only. Sensor, stop/start behavior and interaction with other policies are unverified. '
+                  'Raising these values may delay cooling.')
+        if not editable:
+            reason += ' Read-only: unrecognized policy layout, inactive or invalid pair, or protected image.'
+        for side, word, value, lo, hi, offset in (
+                ('low', 'lower', low, 1, high - 1, at),
+                ('high', 'upper', high, low + 1, FAN_STOP_POWER_MAX_MW, at + 4)):
+            key = f'{prefix}_zero_rpm_{side}_power_w'
+            result.append(field(
+                key, f'{name} zero RPM inferred {word} power (Experimental)', 'W', value / 1000,
+                lo / 1000 if editable else None, hi / 1000 if editable else None, editable,
+                [dict(kind='static-firmware-analysis', source='GSP-RM 615.78.08 validator 0x1b20c44',
+                      observation='With byte 46 != 0xff, dword 38 must be >= dword 34. Units inferred.',
+                      format='GB20x fan policy v0x20, 51-byte entry, +34/+38 little-endian u32')],
+                offsets=(offset,) if editable else (), encoding='<I' if editable else '', scale=1000,
+                stored_units='mW', experimental=True, opt_in=True, reason=reason,
+                ordering_group=f'fan-stop-power-{entry["index"]}' if editable else None,
+                encoding_bounds=(0.001, FAN_STOP_POWER_MAX_MW / 1000),
+                value_semantics=f'stored-fan-zero-rpm-{word}-power', fan_policy=entry['index'], **extra))
+    return result
+
+
 @registry.register
 def fan_zero_rpm_temperatures(image, parser):
     """GB20x, Ada and Ampere: the temperature pair at bytes 30..33 of each enabled fan policy entry, 1/32 C.

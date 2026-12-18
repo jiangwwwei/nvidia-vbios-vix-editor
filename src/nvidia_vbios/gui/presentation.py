@@ -55,8 +55,8 @@ CONNECTOR_CURRENT_KEY = re.compile(r'connector_(\d+)_current_threshold_(max|rate
 # channel or of an extra curve (numbered from 1 in policy entry order).
 FAN_KEY = re.compile(r'fan_(\d+)_(min|max)_(rpm|pct)')
 FAN_CURVE_KEY = re.compile(r'fan_(\d+|extra_(\d+))_curve_(\d)_(temp_c|rpm|pct)')
-# The zero RPM temperature pair of a channel's or an extra curve's policy entry.
-FAN_ZERO_RPM_TEMP_KEY = re.compile(r'fan_(\d+|extra_(\d+))_zero_rpm_(low|high)_temp_c')
+# The zero RPM temperature and inferred power pairs of a channel's or an extra curve's policy entry.
+FAN_ZERO_RPM_KEY = re.compile(r'fan_(\d+|extra_(\d+))_zero_rpm_(low|high)_(temp_c|power_w)')
 # Whether a memory offset moves a stored intermediate memory level (numbered from the lowest).
 MEMORY_POINT_KEY = re.compile(r'memory_point_(\d+)_follows_offset')
 REASON_KEYS = {
@@ -154,12 +154,12 @@ def field_label(field, language='en'):
         if extra:
             return text(f'field.fan_extra_curve_{unit}', curve=extra, point=point)
         return text(f'field.fan_curve_{unit}', fan=owner, point=point)
-    match = FAN_ZERO_RPM_TEMP_KEY.fullmatch(key)
+    match = FAN_ZERO_RPM_KEY.fullmatch(key)
     if match:
-        owner, extra, side = match.groups()
+        owner, extra, side, unit = match.groups()
         if extra:
-            return text(f'field.fan_extra_zero_rpm_{side}_temp_c', curve=extra)
-        return text(f'field.fan_zero_rpm_{side}_temp_c', fan=owner)
+            return text(f'field.fan_extra_zero_rpm_{side}_{unit}', curve=extra)
+        return text(f'field.fan_zero_rpm_{side}_{unit}', fan=owner)
     match = PERF_CF_KEY.fullmatch(key)
     if match:
         return text('field.perf_cf_' + match.group(2), domain=match.group(1).upper())
@@ -508,7 +508,7 @@ RESOLVER_SECTIONS = {'equation_roles': 'voltage', 'evaluated_vmin': 'voltage',
                      'power': 'power', 'slot_power': 'power', 'connector_power': 'power',
                      'connector_sum_power': 'power', 'output_ocp': 'current', 'input_current': 'current',
                      'memory': 'clocks', 'fans': 'fans', 'fan_zero_rpm': 'fans', 'fan_closed_loop': 'fans',
-                     'fan_zero_rpm_temperatures': 'fans',
+                     'fan_zero_rpm_temperatures': 'fans', 'fan_zero_rpm_power': 'fans',
                      'dram_offset_points': 'clocks', 'gpc_curve_offset': 'clocks',
                      'max_operating_temperature': 'power', 'factory_clocks': 'clocks',
                      'perf_cf_controllers': 'advanced', 'lpwr_features': 'advanced'}
